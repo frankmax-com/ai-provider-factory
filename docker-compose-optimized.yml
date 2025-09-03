@@ -1,0 +1,143 @@
+version: '3.8'
+
+services:
+  ai-provider-agent:
+    build: .
+    container_name: ai-provider-agent-service
+    ports:
+      - "8080:8080"
+      - "8081:8081"
+    environment:
+      - LOG_LEVEL=INFO
+      - PORT=8080
+      - AI_PROVIDER_CONFIG_PATH=/app/config/ai_providers_config.json
+      - REDIS_URL=redis://redis:6379
+      - REDIS_DB=0
+      - ENABLE_PROMETHEUS=true
+      - PROMETHEUS_PORT=8081
+      - ENABLE_STRUCTURED_LOGGING=true
+      - CACHE_TTL_HOURS=24
+      - MAX_CACHE_SIZE=1000
+      - PROVIDER_TIMEOUT=30
+      - PROVIDER_RETRY_ATTEMPTS=3
+      - PROVIDER_RETRY_DELAY=1
+      - ENABLE_COST_TRACKING=true
+      - COST_ALERT_THRESHOLD=100.00
+      - DEBUG=false
+      - RELOAD=false
+    env_file:
+      - .env
+    volumes:
+      - ./logs:/app/logs
+      - ./config:/app/config:ro
+    depends_on:
+      - redis
+    restart: unless-stopped
+    networks:
+      - ai-provider-network
+    
+    # SPECIFIC RESOURCE CONSTRAINTS
+    deploy:
+      resources:
+        limits:
+          # Maximum 512MB RAM (conservative for AI service)
+          memory: 512M
+          # Maximum 0.5 CPU cores
+          cpus: '0.5'
+        reservations:
+          # Minimum 256MB RAM guaranteed
+          memory: 256M
+          # Minimum 0.25 CPU cores guaranteed  
+          cpus: '0.25'
+    
+    # Additional resource controls
+    mem_limit: 512m
+    mem_reservation: 256m
+    cpus: 0.5
+    
+    # Health check optimization
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 15s
+      timeout: 10s
+      retries: 2
+      start_period: 20s
+
+  redis:
+    image: redis:7-alpine
+    container_name: ai-provider-redis
+    ports:
+      - "6379:6379"
+    command: redis-server --maxmemory 64mb --maxmemory-policy allkeys-lru
+    volumes:
+      - redis_data:/data
+    restart: unless-stopped
+    networks:
+      - ai-provider-network
+    
+    # Redis resource constraints (minimal)
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+          cpus: '0.2'
+        reservations:
+          memory: 64M
+          cpus: '0.1'
+    
+    mem_limit: 128m
+    mem_reservation: 64m
+    cpus: 0.2
+
+  # Monitoring and testing service
+  ai-provider-tester:
+    build:
+      context: .
+      dockerfile: Dockerfile.test
+    container_name: ai-provider-tester
+    depends_on:
+      - ai-provider-agent
+    environment:
+      - AI_SERVICE_URL=http://ai-provider-agent:8080
+      - TEST_TIMEOUT=300
+      - TEST_CONCURRENCY=5
+    volumes:
+      - ./test_results:/app/test_results
+    networks:
+      - ai-provider-network
+    profiles:
+      - testing
+    
+    # Minimal resources for testing
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+          cpus: '0.3'
+        reservations:
+          memory: 128M
+          cpus: '0.15'
+    
+    mem_limit: 256m
+    mem_reservation: 128m
+    cpus: 0.3
+
+volumes:
+  redis_data:
+    driver: local
+
+networks:
+  ai-provider-network:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.20.0.0/16
+
+# Total Resource Summary:
+# ======================
+# AI Provider Agent: 512MB RAM, 0.5 CPU cores
+# Redis Cache:       128MB RAM, 0.2 CPU cores  
+# Testing Service:   256MB RAM, 0.3 CPU cores
+# ======================
+# TOTAL MAXIMUM:     896MB RAM, 1.0 CPU cores
+# TOTAL RESERVED:    448MB RAM, 0.6 CPU cores

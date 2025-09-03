@@ -1,0 +1,27 @@
+# AI Provider Testing Container
+FROM python:3.11-slim
+
+WORKDIR /app
+
+# Install testing dependencies
+RUN pip install --no-cache-dir \
+    requests \
+    pytest \
+    pytest-asyncio \
+    aiohttp \
+    colorama \
+    tabulate
+
+# Copy test suite
+COPY tests/ ./tests/
+COPY test_ai_providers.py .
+
+# Create test results directory
+RUN mkdir -p /app/test_results
+
+# Set environment variables
+ENV PYTHONPATH=/app
+ENV TEST_RESULTS_PATH=/app/test_results
+
+# Run tests by default
+CMD ["python", "test_ai_providers.py"]
