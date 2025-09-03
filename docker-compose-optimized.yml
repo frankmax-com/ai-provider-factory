@@ -1,9 +1,9 @@
 version: '3.8'
 
 services:
-  ai-provider-agent:
+  ai-provider-factory:
     build: .
-    container_name: ai-provider-agent-service
+    container_name: ai-provider-factory
     ports:
       - "8080:8080"
       - "8081:8081"

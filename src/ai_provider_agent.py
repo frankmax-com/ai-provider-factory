@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-AI Provider Agent Service - Enterprise Meta-AI Router
+AI Provider Factory - Enterprise Meta-AI Router
 =====================================================
 
 Centralized AI service that intelligently routes requests to optimal AI providers
@@ -1360,7 +1360,7 @@ try:
 
     # Initialize FastAPI app
     app = FastAPI(
-        title="AI Provider Agent Service", 
+        title="AI Provider Factory", 
         version="1.0.0",
         description="Enterprise Meta-AI Router for AI DevOps Ecosystem"
     )
